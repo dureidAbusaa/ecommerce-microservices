@@ -17,3 +17,12 @@ Java, Spring Boot, PostgreSQL and RabbitMQ.
 - Event-Driven Architecture
 - Saga Pattern
 - Transactional Outbox
+
+## Build
+
+The repository requires JDK 21 and includes a Maven Wrapper, so a system-wide
+Maven installation is not required.
+
+```shell
+./mvnw test
+```
