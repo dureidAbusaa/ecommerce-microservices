@@ -1,0 +1,79 @@
+server:
+  port: ${GATEWAY_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          httpclient:
+            connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+            response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:15s}
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:http://localhost:3000}
+                allowed-methods: GET,POST,PATCH,OPTIONS
+                allowed-headers: Content-Type,Accept,Idempotency-Key
+                allow-credentials: false
+                max-age: 3600
+          routes:
+            - id: order-service
+              uri: lb://order-service
+              predicates:
+                - Path=/api/orders,/api/orders/**
+            - id: inventory-collection
+              uri: lb://inventory-service
+              predicates:
+                - Path=/api/inventory
+                - Method=GET,POST
+            - id: inventory-read
+              uri: lb://inventory-service
+              predicates:
+                - Path=/api/inventory/{productId}
+                - Method=GET
+            - id: inventory-restock
+              uri: lb://inventory-service
+              predicates:
+                - Path=/api/inventory/{productId}/restock
+                - Method=PATCH
+            - id: payment-read
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/payments/{paymentId}
+                - Method=GET
+            - id: payment-order-read
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/payments/order/{orderId}
+                - Method=GET
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
+  instance:
+    instance-id: ${spring.application.name}:${INSTANCE_ID:${random.value}}
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:false}
+    health-check-url-path: /actuator/health
+    status-page-url-path: /actuator/info
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: never

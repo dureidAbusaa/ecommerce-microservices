@@ -15,6 +15,10 @@
         <module>services/order-service</module>
         <module>services/inventory-service</module>
         <module>services/payment-service</module>
+        <module>services/discovery-server</module>
+        <module>services/api-gateway</module>
+        <module>services/platform-logging</module>
+        <module>services/platform-messaging</module>
     </modules>
 
     <properties>

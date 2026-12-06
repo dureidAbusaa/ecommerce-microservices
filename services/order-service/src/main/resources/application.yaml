@@ -1,6 +1,11 @@
 server:
   port: ${SERVER_PORT:8081}
 
+logging:
+  logstash:
+    destination: ${LOGSTASH_DESTINATION:localhost:5000}
+
+
 spring:
   application:
     name: order-service
@@ -9,6 +14,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/order_db}
     username: ${DB_USERNAME:order_user}
     password: ${DB_PASSWORD:order_dev_password}
+
+  jackson:
+    deserialization:
+      fail-on-null-for-primitives: false
 
   jpa:
     hibernate:
@@ -19,11 +28,70 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: ${FEIGN_CONNECT_TIMEOUT_MS:2000}
+            read-timeout: ${FEIGN_READ_TIMEOUT_MS:5000}
+            logger-level: basic
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:ecommerce}
+    password: ${RABBITMQ_PASSWORD:ecommerce_dev_password}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        prefetch: 10
+        retry:
+          enabled: true
+          max-attempts: ${RABBIT_CONSUMER_MAX_ATTEMPTS:4}
+          initial-interval: 500ms
+          multiplier: 2.0
+          max-interval: 5s
+
+app:
+  workflow:
+    mode: ${ORDER_WORKFLOW_MODE:asynchronous}
+  saga:
+    stale-after-seconds: ${SAGA_STALE_AFTER_SECONDS:30}
+    recovery-delay-ms: ${SAGA_RECOVERY_DELAY_MS:10000}
+    recovery-batch-size: ${SAGA_RECOVERY_BATCH_SIZE:20}
+    max-recovery-attempts: ${SAGA_MAX_RECOVERY_ATTEMPTS:8}
+    retry-base-seconds: ${SAGA_RETRY_BASE_SECONDS:5}
+  outbox:
+    poll-delay-ms: ${OUTBOX_POLL_DELAY_MS:1000}
+    batch-size: ${OUTBOX_BATCH_SIZE:20}
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
+  instance:
+    instance-id: ${spring.application.name}:${INSTANCE_ID:${random.value}}
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:false}
+    health-check-url-path: /actuator/health
+    status-page-url-path: /actuator/info
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
       show-details: never
@@ -33,3 +101,53 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      inventory:
+        sliding-window-size: ${INVENTORY_CB_WINDOW:20}
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        record-exceptions:
+          - com.ecommerce.order.application.exception.RemoteServiceUnavailableException
+          - com.ecommerce.order.application.exception.RemoteOperationTimeoutException
+          - com.ecommerce.order.application.exception.RemoteServerException
+      payment:
+        sliding-window-size: ${PAYMENT_CB_WINDOW:20}
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        record-exceptions:
+          - com.ecommerce.order.application.exception.RemoteServiceUnavailableException
+          - com.ecommerce.order.application.exception.RemoteOperationTimeoutException
+          - com.ecommerce.order.application.exception.RemoteServerException
+  bulkhead:
+    instances:
+      inventory:
+        max-concurrent-calls: ${INVENTORY_MAX_CONCURRENT_CALLS:20}
+        max-wait-duration: 0
+      payment:
+        max-concurrent-calls: ${PAYMENT_MAX_CONCURRENT_CALLS:10}
+        max-wait-duration: 0
+  retry:
+    instances:
+      inventoryLookup:
+        max-attempts: 3
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.ecommerce.order.application.exception.RemoteServiceUnavailableException
+          - com.ecommerce.order.application.exception.RemoteOperationTimeoutException
+          - com.ecommerce.order.application.exception.RemoteServerException
+      paymentLookup:
+        max-attempts: 3
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.ecommerce.order.application.exception.RemoteServiceUnavailableException
+          - com.ecommerce.order.application.exception.RemoteOperationTimeoutException
+          - com.ecommerce.order.application.exception.RemoteServerException
