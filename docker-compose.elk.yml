@@ -30,5 +30,19 @@ services:
       start_period: 60s
     restart: unless-stopped
 
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.19.0
+    environment:
+      LS_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:5000:5000"
+      - "127.0.0.1:9600:9600"
+    volumes:
+      - ./infrastructure/logstash/pipeline:/usr/share/logstash/pipeline:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   elasticsearch-data:

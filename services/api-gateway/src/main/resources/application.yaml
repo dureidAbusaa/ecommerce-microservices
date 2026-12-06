@@ -1,6 +1,10 @@
 server:
   port: ${GATEWAY_PORT:8080}
 
+  logging:
+    logstash:
+      destination: ${LOGSTASH_DESTINATION:localhost:5000}
+
 spring:
   application:
     name: api-gateway
